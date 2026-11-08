@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.42 - A session launched as another user keeps job control
+
+- A team configured with `user=` came up printing `cannot set terminal process
+  group (-1)` and `no job control in this shell`, and stayed that way. Anything
+  interactive in that session was crippled; an agent that never needs job
+  control hid the problem, so it surfaced the first time a plain shell was used.
+- The daemon wraps such a launch in `su - <user> -c ...`, and util-linux su runs
+  the command in a NEW SESSION with no controlling terminal unless `--pty` is
+  given. Measured rather than reasoned: tpgid -1 without the flag, tpgid == pgid
+  with it, same host and same launch.
+- `--pty` is used where su supports it, probed once. BSD su (macOS) has no such
+  flag and does not detach the command, so the fallback there is the correct
+  command rather than a degraded one.
+- New harness asserts the shell owns its terminal, and was checked against an
+  unfixed build first: it reports the lost terminal, so it guards something real
+  rather than passing by construction.
+
 ## 1.1.41 - Stop telling operators a live host is down
 
 - Sending from the console to a dial-in team answered `queued for X (host down,

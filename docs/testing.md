@@ -69,6 +69,7 @@ scripts/test-send-multi.sh
 scripts/test-state-dir.sh
 scripts/test-app-project.sh
 scripts/test-queued-note.sh
+scripts/test-session-user.sh
 ```
 
 The trusted-path harness proves the credential rules against a tree shaped like

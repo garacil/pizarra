@@ -44,6 +44,12 @@ function TmuxPath: string;
 function RunCapture(const Exe: string; const Args: array of string;
   out Output: string): Integer;
 
+{ Does this host's su accept --pty? util-linux su runs the command in a NEW
+  SESSION with no controlling terminal unless --pty is given, which costs the
+  launched program job control. BSD su (macOS) has no such flag and does not
+  detach, so False there means "not needed", not "broken". Probed once. }
+function SuSupportsPty: Boolean;
+
 { Absolute path of the su binary, for a caller that execs it directly. The
   shell feature drops privilege by exec'ing `su - <account>`; execve does not
   search PATH, so the path must be resolved here. '' when su is absent. }
@@ -267,6 +273,24 @@ begin
   Result := '';
 end;
 
+var
+  GSuPty: Integer = -1;   { -1 unknown, 0 no, 1 yes }
+
+function SuSupportsPty: Boolean;
+var
+  Out_: string;
+begin
+  if GSuPty < 0 then
+  begin
+    GSuPty := 0;
+    { --help, never a trial run: a trial su would prompt or alter state. }
+    if RunCapture('su', ['--help'], Out_) >= 0 then
+      if Pos('--pty', Out_) > 0 then
+        GSuPty := 1;
+  end;
+  Result := GSuPty = 1;
+end;
+
 function SuPath: string;
 const
   Fallbacks: array[0..1] of string = ('/usr/bin/su', '/bin/su');
@@ -418,7 +442,16 @@ begin
     Cmd := Launch;
     if Workdir <> '' then
       Cmd := 'cd ' + ShQuote(Workdir) + ' && exec ' + Launch;
-    Cmd := 'su - ' + User + ' -c ' + ShQuote(Cmd);
+    { --pty when the host has it. Without it util-linux su puts the command in a
+      new session with NO controlling terminal, so an interactive launch comes
+      up printing "cannot set terminal process group (-1)" and "no job control",
+      and stays that way. Measured on one host: tpgid -1 without the flag, and
+      tpgid = pgid with it. BSD su has no such flag and does not detach, so the
+      fallback is the correct command there rather than a degraded one. }
+    if SuSupportsPty then
+      Cmd := 'su --pty - ' + User + ' -c ' + ShQuote(Cmd)
+    else
+      Cmd := 'su - ' + User + ' -c ' + ShQuote(Cmd);
     if Workdir <> '' then
       Status := RunStatus('tmux',
         ['new-session', '-d', '-s', Session, '-c', Workdir, Cmd])

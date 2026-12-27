@@ -16,6 +16,7 @@ for lossless cutover from an older checkout-based deployment.
 | Document | Purpose |
 |---|---|
 | [Architecture](architecture.md) | Components, trust boundaries, state, delivery, and concurrency |
+| [Source map](source-map.md) | Trace a request from the client to the hub, find the owning unit, and choose a focused regression check |
 | [Quick start](quickstart.md) | Build and run a safe local installation |
 | [Configuration](configuration.md) | Hub, endpoint daemon, and web configuration keys |
 | [CLI](cli.md) | `pizarra` and `tiza` command reference |
